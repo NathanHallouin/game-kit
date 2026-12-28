@@ -1,7 +1,7 @@
 import argparse
 import sys
 
-from . import assets, doctor, project
+from . import __version__, assets, doctor, project
 from .errors import GameError
 
 
@@ -14,6 +14,7 @@ def ask(question):
 
 def parser():
     p = argparse.ArgumentParser(prog="game", description="Projets de jeu : Pixal3D → Blender → Krita → moteur.")
+    p.add_argument("--version", action="version", version=f"game {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
     for name, help_ in (("setup", "installer les outils manquants"), ("doctor", "vérifier les outils")):
         sub.add_parser(name, help=help_).add_argument("--engine", choices=project.ENGINES, default="godot")
@@ -79,6 +80,10 @@ def dispatch(a):
 
 
 def main(argv=None):
+    # Redirigée sous Windows, la sortie serait en cp1252 et planterait sur « → ».
+    for stream in (sys.stdout, sys.stderr):
+        if not stream.isatty() and hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     args = parser().parse_args(argv)
     try:
         return dispatch(args)

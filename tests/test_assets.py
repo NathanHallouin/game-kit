@@ -2,6 +2,7 @@ import json
 import pytest
 from gamekit import assets, project, tools
 from gamekit.errors import GameError
+from conftest import wsl_only
 
 def make(tmp_path, engine="godot"):
     root = project.create("x", tmp_path / "games", engine, "3d")
@@ -11,11 +12,11 @@ def make(tmp_path, engine="godot"):
     return p
 
 def calls(log):
-    return [json.loads(l) for l in log.read_text().splitlines()]
+    return [json.loads(l) for l in log.read_text(encoding="utf-8").splitlines()]
 
 def test_add(tmp_path, fake_tools):
     p = make(tmp_path)
-    assert (p.root / "raw/crate.glb").read_text() == "glb"
+    assert (p.root / "raw/crate.glb").read_text(encoding="utf-8") == "glb"
     with pytest.raises(GameError):
         assets.add(p, tmp_path / "out.glb", "crate")
     with pytest.raises(GameError):
@@ -65,6 +66,7 @@ def test_missing_tool(monkeypatch):
     with pytest.raises(GameError, match="game setup"):
         tools.find("blender")
 
+@wsl_only
 def test_exe_paths_converted(monkeypatch):
     monkeypatch.setattr(tools.subprocess, "check_output", lambda *a, **k: "C:\\x\n")
     assert tools.arg("/a/blender.exe", "/mnt/c/x") == "C:\\x"

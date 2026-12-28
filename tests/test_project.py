@@ -15,13 +15,13 @@ def test_create(tmp_path, engine, mode):
         assert (root / base / f"{engine}-integration/SKILL.md").is_file()
         other = {"godot": "unity", "unity": "godot"}[engine]
         assert not (root / base / f"{other}-integration").exists()
-    assert "AGENTS.md" in (root / "CLAUDE.md").read_text()
-    assert "lfs" in (root / ".gitattributes").read_text()
+    assert "AGENTS.md" in (root / "CLAUDE.md").read_text(encoding="utf-8")
+    assert "lfs" in (root / ".gitattributes").read_text(encoding="utf-8")
     if engine == "godot":
-        assert f'run/main_scene="res://main_{mode}.tscn"' in (root / "game/project.godot").read_text()
+        assert f'run/main_scene="res://main_{mode}.tscn"' in (root / "game/project.godot").read_text(encoding="utf-8")
     else:
-        assert "com.unity.cloud.gltfast" in (root / "game/Packages/manifest.json").read_text()
-        assert (root / "game/Assets/gamekit_mode.txt").read_text().strip() == mode
+        assert "com.unity.cloud.gltfast" in (root / "game/Packages/manifest.json").read_text(encoding="utf-8")
+        assert (root / "game/Assets/gamekit_mode.txt").read_text(encoding="utf-8").strip() == mode
 
 @pytest.mark.parametrize("name", ["../x", "a/b", "a b", "", ".x"])
 def test_bad_name(tmp_path, name):
@@ -40,9 +40,9 @@ def test_update_keeps_modified(tmp_path):
     missing = root / "tools/blender_clean.py"
     missing.unlink()
     project.update(project.load(root), confirm=lambda path, diff: False)
-    assert edited.read_text() == "mine" and missing.is_file()
+    assert edited.read_text(encoding="utf-8") == "mine" and missing.is_file()
     project.update(project.load(root), confirm=lambda path, diff: True)
-    assert edited.read_text() != "mine"
+    assert edited.read_text(encoding="utf-8") != "mine"
 
 def test_load_outside_project(tmp_path):
     with pytest.raises(GameError):

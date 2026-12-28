@@ -8,10 +8,12 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import __version__, guard
+from . import __version__, guard, tools
 from .errors import GameError
 
-KIT = Path(__file__).resolve().parents[2]
+# Embarqué dans le paquet et le .exe ; à la racine du dépôt en développement.
+_BUNDLED = Path(__file__).resolve().parent / "_kit"
+KIT = _BUNDLED if _BUNDLED.is_dir() else Path(__file__).resolve().parents[2]
 ENGINES = ("godot", "unity")
 MODES = ("3d", "2d")
 
@@ -51,11 +53,19 @@ class Project:
 def check_name(name):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
         raise GameError(f"Nom « {name} » : refusé. Utilise lettres, chiffres, - ou _, sans espace.")
+    if re.fullmatch(r"con|prn|aux|nul|(com|lpt)[0-9]", name, re.IGNORECASE):
+        raise GameError(f"Nom « {name} » : réservé par Windows. Choisis un autre nom.")
+
+
+def _write(path, text):
+    path.write_text(text, encoding="utf-8", newline="\n")
 
 
 def games_dir():
     if os.environ.get("GAMEKIT_HOME"):
         return Path(os.environ["GAMEKIT_HOME"])
+    if tools.WINDOWS:
+        return Path.home() / "Games"
     try:
         win = subprocess.check_output(
             ["powershell.exe", "-NoProfile", "-c",
@@ -93,36 +103,46 @@ def create(name, dest, engine="godot", mode="3d"):
     if root.exists():
         raise GameError(f"Création : {root} existe déjà. Choisis un autre nom.")
     root.mkdir(parents=True)
+    try:
+        _fill(root, name, engine, mode)
+    except BaseException:
+        shutil.rmtree(root, ignore_errors=True)
+        raise
+    if not shutil.which("git-lfs"):
+        remedy = "game setup" if tools.WINDOWS else "sudo apt install git-lfs && git lfs install"
+        print("Attention : git-lfs est absent, les fichiers binaires iraient dans git tel quel. "
+              f"Avant le premier commit : {remedy}", file=sys.stderr)
+    if shutil.which("git"):
+        subprocess.run(["git", "init", "-q", str(root)], check=False)
+        subprocess.run(["git", "-C", str(root), "lfs", "install", "--local"], capture_output=True, check=False)
+    return root
+
+
+def _fill(root, name, engine, mode):
     for d in ("concepts", "raw", "blender", "textures"):
         (root / d).mkdir()
         (root / d / ".gitkeep").touch()
     shutil.copytree(KIT / "engines" / engine / "template", root / "game")
     if engine == "godot":
         cfg = root / "game/project.godot"
-        cfg.write_text(cfg.read_text().replace("@NAME@", name).replace("@MODE@", mode))
+        _write(cfg, cfg.read_text(encoding="utf-8").replace("@NAME@", name).replace("@MODE@", mode))
     else:
-        (root / "game/Assets/gamekit_mode.txt").write_text(mode + "\n")
+        _write(root / "game/Assets/gamekit_mode.txt", mode + "\n")
     for rel, source in managed(engine).items():
         _copy(root, rel, source)
-    (root / "game.toml").write_text(
+    _write(root / "game.toml", (
         f'name = "{name}"\nengine = "{engine}"\nmode = "{mode}"\nkit_version = "{__version__}"\n'
         "triangles = 5000\ntexture_size = 1024\n"
-    )
-    (root / "AGENTS.md").write_text(AGENTS.format(name=name, engine=engine, mode=mode.upper()))
-    (root / "CLAUDE.md").write_text("Lis et suis @AGENTS.md\n")
-    (root / ".gitignore").write_text(
+    ))
+    _write(root / "AGENTS.md", AGENTS.format(name=name, engine=engine, mode=mode.upper()))
+    _write(root / "CLAUDE.md", "Lis et suis @AGENTS.md\n")
+    _write(root / ".gitignore", (
         ".gamekit/\ngame/.godot/\ngame/Library/\ngame/Temp/\ngame/Logs/\ngame/UserSettings/\n*.blend1\n*~\n"
-    )
-    (root / ".gitattributes").write_text(
-        "".join(f"*.{e} filter=lfs diff=lfs merge=lfs -text\n" for e in ("glb", "blend", "kra", "png", "fbx", "wav", "ogg"))
-    )
-    if not shutil.which("git-lfs"):
-        print("Attention : git-lfs est absent, les fichiers binaires iraient dans git tel quel. "
-              "Avant le premier commit : sudo apt install git-lfs && git lfs install", file=sys.stderr)
-    if shutil.which("git"):
-        subprocess.run(["git", "init", "-q", str(root)], check=False)
-        subprocess.run(["git", "-C", str(root), "lfs", "install", "--local"], capture_output=True, check=False)
-    return root
+    ))
+    # Mêmes fins de ligne partout : `update` compare les fichiers octet par octet.
+    _write(root / ".gitattributes", "* text=auto eol=lf\n" + "".join(
+        f"*.{e} filter=lfs diff=lfs merge=lfs -text\n" for e in ("glb", "blend", "kra", "png", "fbx", "wav", "ogg")
+    ))
 
 
 def load(start="."):
@@ -148,8 +168,8 @@ def update(project, confirm):
                 continue
             if guard.modified(project.root, dest):
                 diff = "".join(difflib.unified_diff(
-                    dest.read_text(errors="replace").splitlines(True),
-                    source.read_text(errors="replace").splitlines(True), rel, f"kit/{rel}"))
+                    dest.read_text(encoding="utf-8", errors="replace").splitlines(True),
+                    source.read_text(encoding="utf-8", errors="replace").splitlines(True), rel, f"kit/{rel}"))
                 if not confirm(rel, diff):
                     continue
         _copy(project.root, rel, source)

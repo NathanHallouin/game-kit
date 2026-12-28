@@ -13,7 +13,7 @@ def _store(root):
 
 def _load(root):
     f = _store(root)
-    return json.loads(f.read_text()) if f.is_file() else {}
+    return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
 
 
 def digest(path):
@@ -40,7 +40,7 @@ def record(root, paths):
         if p.is_file():
             data[p.relative_to(root).as_posix()] = digest(p)
     _store(root).parent.mkdir(exist_ok=True)
-    _store(root).write_text(json.dumps(data, indent=1, sort_keys=True))
+    _store(root).write_text(json.dumps(data, indent=1, sort_keys=True), encoding="utf-8")
 
 
 @contextlib.contextmanager

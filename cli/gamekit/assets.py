@@ -39,7 +39,7 @@ def _blender(p, script, step, options, blend=None):
 
 def add(p, source, name):
     source = str(source)
-    if re.match(r"[A-Za-z]:\\", source):
+    if not tools.WINDOWS and re.match(r"[A-Za-z]:\\", source):
         source = subprocess.check_output(["wslpath", "-u", source], text=True).strip()
     source = Path(source).expanduser()
     dest = _paths(p, name)["raw"]
@@ -55,7 +55,7 @@ def add(p, source, name):
 def clean(p, name, height=None, triangles=None, force=False):
     f = _paths(p, name)
     _need(f["raw"], "Lance d'abord `game asset add`.")
-    meta = json.loads(f["meta"].read_text()) if f["meta"].is_file() else {}
+    meta = json.loads(f["meta"].read_text(encoding="utf-8")) if f["meta"].is_file() else {}
     height = height or meta.get("height", 1.0)
     triangles = triangles or p.triangles
     outputs = [f["blend"], f["color"], f["normal"]]
@@ -71,7 +71,7 @@ def clean(p, name, height=None, triangles=None, force=False):
             "input": f["raw"], "blend": f["blend"], "color": f["color"], "normal": f["normal"],
             "triangles": triangles, "height": float(height), "texture-size": p.texture_size,
         })
-    f["meta"].write_text(json.dumps({"height": float(height)}))
+    f["meta"].write_text(json.dumps({"height": float(height)}), encoding="utf-8")
 
 
 def textures(p, name, force=False):

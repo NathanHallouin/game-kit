@@ -2,20 +2,30 @@ import glob
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from .errors import GameError
 
-_PF = "/mnt/c/Program Files"
-PATTERNS = {
-    "blender": [f"{_PF}/Blender Foundation/*/blender.exe"],
-    "krita": [f"{_PF}/Krita*/bin/krita.com", f"{_PF}/Krita*/bin/krita.exe"],
-    "godot": [
-        "/mnt/c/Users/*/AppData/Local/Microsoft/WinGet/Packages/GodotEngine*/Godot*console.exe",
-        f"{_PF}/Godot*/Godot*.exe",
-    ],
-    "unity": [f"{_PF}/Unity/Hub/Editor/*/Editor/Unity.exe"],
-}
+WINDOWS = sys.platform == "win32"  # sinon : WSL, qui pilote les mêmes outils Windows
+
+
+def patterns():
+    """Emplacements habituels des outils, vus de Windows ou de WSL."""
+    if WINDOWS:
+        programs = glob.escape(os.environ.get("ProgramFiles", r"C:\Program Files"))
+        local = glob.escape(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData/Local")))
+    else:
+        programs, local = "/mnt/c/Program Files", "/mnt/c/Users/*/AppData/Local"
+    return {
+        "blender": [f"{programs}/Blender Foundation/*/blender.exe"],
+        "krita": [f"{programs}/Krita*/bin/krita.com", f"{programs}/Krita*/bin/krita.exe"],
+        "godot": [
+            f"{local}/Microsoft/WinGet/Packages/GodotEngine*/Godot*console.exe",
+            f"{programs}/Godot*/Godot*.exe",
+        ],
+        "unity": [f"{programs}/Unity/Hub/Editor/*/Editor/Unity.exe"],
+    }
 
 
 def lookup(name):
@@ -23,7 +33,7 @@ def lookup(name):
     override = os.environ.get(f"GAMEKIT_{name.upper()}")
     if override:
         return Path(override) if Path(override).is_file() else None
-    for pattern in PATTERNS[name]:
+    for pattern in patterns()[name]:
         found = sorted(glob.glob(pattern))
         if found:
             return Path(found[-1])
@@ -43,13 +53,13 @@ def find(name):
 
 def arg(exe, path):
     """Un programme Windows lancé depuis WSL attend des chemins Windows."""
-    if str(exe).lower().endswith((".exe", ".com")):
+    if not WINDOWS and str(exe).lower().endswith((".exe", ".com")):
         return subprocess.check_output(["wslpath", "-w", str(path)], text=True).strip()
     return str(path)
 
 
 def run(exe, args, step):
-    result = subprocess.run([str(exe), *map(str, args)], capture_output=True, text=True, errors="replace")
+    result = subprocess.run([str(exe), *map(str, args)], capture_output=True, encoding="utf-8", errors="replace")
     if result.returncode:
         tail = "\n".join((result.stdout + result.stderr).strip().splitlines()[-15:])
         raise GameError(f"{step} : échec (code {result.returncode}). Sortie de l'outil :\n{tail}")

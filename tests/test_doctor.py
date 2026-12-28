@@ -8,6 +8,7 @@ def test_report(fake_tools, monkeypatch):
 
 def test_setup_asks_before_installing(monkeypatch):
     ran = []
+    monkeypatch.setattr(doctor.tools, "WINDOWS", False)
     monkeypatch.setattr(doctor.tools, "lookup", lambda n: None)
     monkeypatch.setattr(doctor.subprocess, "run", lambda a, **k: ran.append(a))
     doctor.setup("godot", confirm=lambda q: False)
@@ -28,8 +29,9 @@ def test_cli_end_to_end(tmp_path, fake_tools, monkeypatch, capsys):
     assert "game asset add" in capsys.readouterr().err
 
 def test_installed_command_runs(tmp_path):
-    import shutil, subprocess
+    import os, shutil, subprocess
     exe = shutil.which("game")
     assert exe
-    r = subprocess.run([exe, "--help"], capture_output=True, text=True, cwd=tmp_path, env={"PATH": "/usr/bin:/bin"})
+    r = subprocess.run([exe, "--help"], capture_output=True, encoding="utf-8", cwd=tmp_path,
+                       env={**os.environ, "PATH": "/usr/bin:/bin"})
     assert r.returncode == 0, r.stderr

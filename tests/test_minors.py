@@ -1,6 +1,7 @@
 import pytest
 from gamekit import assets, project
 from gamekit.errors import GameError
+from conftest import wsl_only
 from test_assets import make
 
 @pytest.mark.parametrize("command,script_output", [
@@ -28,6 +29,7 @@ def test_broken_game_toml(tmp_path, content):
     with pytest.raises(GameError, match="game.toml"):
         project.load(tmp_path)
 
+@wsl_only
 def test_accented_windows_user(monkeypatch):
     monkeypatch.delenv("GAMEKIT_HOME", raising=False)
     def fake(args, **kwargs):
