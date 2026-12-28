@@ -1,0 +1,67 @@
+# Teste et compile à chaque envoi ; un tag vX.Y.Z publie la version.
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv run --python 3.13 pytest -q
+
+  blender:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv run --no-project --python 3.11 --with bpy --with pytest pytest -q -c NUL --rootdir . tests/test_blender.py
+
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Le tag correspond à la version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          $version = uv run --python 3.13 python -c "import gamekit; print(gamekit.__version__)"
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME, mais version $version dans cli/gamekit/__init__.py" }
+      - run: uv run --python 3.13 --group build python packaging/build.py
+      - run: uv run --python 3.13 python packaging/smoke.py dist/game-windows-x64.exe
+      - name: Installateur (PowerShell 5)
+        shell: powershell
+        run: packaging\test_install.ps1 -TouchPath
+      - name: Installateur (PowerShell 7)
+        shell: pwsh
+        run: packaging\test_install.ps1 -TouchPath
+      - uses: actions/upload-artifact@v7
+        with:
+          name: game
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [test, blender, exe]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: game
+          path: dist
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
