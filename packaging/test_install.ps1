@@ -33,6 +33,12 @@ try {
     Invoke-Expression $script
     Check ((Get-Item $exe).Length -gt 1MB) 'la relance met a jour'
 
+    $absolute = $env:GAMEKIT_INSTALL_DIR
+    Push-Location $work
+    try { $env:GAMEKIT_INSTALL_DIR = 'relatif'; $noPath = $env:GAMEKIT_NO_PATH; $env:GAMEKIT_NO_PATH = '1'; Invoke-Expression $script }
+    finally { Pop-Location; $env:GAMEKIT_INSTALL_DIR = $absolute; $env:GAMEKIT_NO_PATH = $noPath }
+    Check (Test-Path "$work/relatif/game.exe") 'dossier relatif accepte'
+
     Set-Content "$site/game-windows-x64.exe.sha256" ('0' * 64)
     Set-Content $exe 'intact'
     $refused = $false

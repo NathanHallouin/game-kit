@@ -1,5 +1,6 @@
 """Comportement natif Windows, simulé depuis n'importe quel système."""
 import io
+import os
 import subprocess
 import sys
 import zipfile
@@ -58,12 +59,47 @@ def test_setup_installs_with_winget(windows, monkeypatch):
     ran = []
     monkeypatch.setattr(tools, "lookup", lambda n: None)
     monkeypatch.setattr(doctor.shutil, "which", lambda n: None)
-    monkeypatch.setattr(doctor.subprocess, "run", lambda a, **k: ran.append((a, k)))
+    monkeypatch.setattr(doctor.subprocess, "run", lambda a, **k: ran.append((a, k)) or subprocess.CompletedProcess(a, 0))
     doctor.setup("godot", confirm=lambda q: True)
     assert [a[a.index("--id") + 1] for a, _ in ran] == [
         "Git.Git", "BlenderFoundation.Blender", "KDE.Krita", "GodotEngine.GodotEngine"]
     assert all(k.get("cwd") is None for _, k in ran)
     assert not any("apt" in detail for _, _, detail in doctor.report("godot"))
+
+
+def test_git_found_before_terminal_is_reopened(windows, monkeypatch):
+    """winget vient d'installer Git, mais ce terminal garde l'ancien PATH."""
+    git = windows / "Program Files/Git/cmd"
+    git.mkdir(parents=True)
+    (git / "git.exe").touch()
+    monkeypatch.setenv("PATH", "ancien")
+    monkeypatch.setattr(tools.shutil, "which", lambda n: None)
+    cli.main(["doctor"])
+    assert os.environ["PATH"] == f"{git}{os.pathsep}ancien"
+
+
+def test_new_warns_without_git(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(project.shutil, "which", lambda n: None)
+    project.create("x", tmp_path)
+    assert "git est absent" in capsys.readouterr().err
+
+
+def test_setup_without_winget(windows, monkeypatch):
+    def missing(*a, **k):
+        raise FileNotFoundError(2, "introuvable")
+    monkeypatch.setattr(tools, "lookup", lambda n: None)
+    monkeypatch.setattr(doctor.subprocess, "run", missing)
+    with pytest.raises(GameError, match="winget"):
+        doctor.setup("godot", confirm=lambda q: True)
+
+
+def test_setup_reports_failed_install(windows, monkeypatch, capsys):
+    monkeypatch.setattr(tools, "lookup", lambda n: None)
+    monkeypatch.setattr(doctor.shutil, "which", lambda n: None)
+    monkeypatch.setattr(doctor.subprocess, "run", lambda a, **k: subprocess.CompletedProcess(a, 1))
+    doctor.setup("unity", confirm=lambda q: True)
+    out = capsys.readouterr().out
+    assert "git : winget a échoué" in out and "Rouvre" not in out and "Unity Hub, connecte" not in out
 
 
 @pytest.mark.parametrize("name", ["con", "NUL", "Com1", "lpt9", "aux", "prn"])

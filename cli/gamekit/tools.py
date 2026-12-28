@@ -28,6 +28,17 @@ def patterns():
     }
 
 
+def add_git_to_path():
+    """Git tout juste installé n'est pas encore dans le PATH du terminal ouvert."""
+    if not WINDOWS or shutil.which("git"):
+        return
+    for base in (os.environ.get("ProgramFiles", ""), os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs")):
+        folder = Path(base, "Git", "cmd")
+        if (folder / "git.exe").is_file():
+            os.environ["PATH"] = f"{folder}{os.pathsep}{os.environ.get('PATH', '')}"
+            return
+
+
 def lookup(name):
     """Chemin de l'outil, ou None. GAMEKIT_<OUTIL> a la priorité."""
     override = os.environ.get(f"GAMEKIT_{name.upper()}")

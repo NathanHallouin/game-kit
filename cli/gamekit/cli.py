@@ -1,7 +1,7 @@
 import argparse
 import sys
 
-from . import __version__, assets, doctor, project
+from . import __version__, assets, doctor, project, tools
 from .errors import GameError
 
 
@@ -85,6 +85,7 @@ def main(argv=None):
         if not stream.isatty() and hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     args = parser().parse_args(argv)
+    tools.add_git_to_path()
     try:
         return dispatch(args)
     except GameError as error:

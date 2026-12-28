@@ -10,7 +10,7 @@ def test_setup_asks_before_installing(monkeypatch):
     ran = []
     monkeypatch.setattr(doctor.tools, "WINDOWS", False)
     monkeypatch.setattr(doctor.tools, "lookup", lambda n: None)
-    monkeypatch.setattr(doctor.subprocess, "run", lambda a, **k: ran.append(a))
+    monkeypatch.setattr(doctor.subprocess, "run", lambda a, **k: ran.append(a) or doctor.subprocess.CompletedProcess(a, 0))
     doctor.setup("godot", confirm=lambda q: False)
     assert ran == []
     doctor.setup("godot", confirm=lambda q: True)

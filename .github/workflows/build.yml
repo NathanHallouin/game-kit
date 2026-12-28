@@ -17,28 +17,28 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.2
-      - run: uv run --python 3.13 pytest -q
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - run: uv run --locked --python 3.13 pytest -q
 
   blender:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       - run: uv run --no-project --python 3.11 --with bpy --with pytest pytest -q -c NUL --rootdir . tests/test_blender.py
 
   exe:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       - name: Le tag correspond à la version
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          $version = uv run --python 3.13 python -c "import gamekit; print(gamekit.__version__)"
+          $version = uv run --locked --python 3.13 python -c "import gamekit; print(gamekit.__version__)"
           if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME, mais version $version dans cli/gamekit/__init__.py" }
-      - run: uv run --python 3.13 --group build python packaging/build.py
-      - run: uv run --python 3.13 python packaging/smoke.py dist/game-windows-x64.exe
+      - run: uv run --locked --python 3.13 --group build python packaging/build.py
+      - run: uv run --locked --python 3.13 python packaging/smoke.py dist/game-windows-x64.exe
       - name: Installateur (PowerShell 5)
         shell: powershell
         run: packaging\test_install.ps1 -TouchPath

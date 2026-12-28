@@ -108,7 +108,11 @@ def create(name, dest, engine="godot", mode="3d"):
     except BaseException:
         shutil.rmtree(root, ignore_errors=True)
         raise
-    if not shutil.which("git-lfs"):
+    if not shutil.which("git"):
+        remedy = "game setup" if tools.WINDOWS else "sudo apt install git git-lfs"
+        print(f"Attention : git est absent, le projet n'a pas de dépôt git. {remedy}, puis `git init` dans {root}",
+              file=sys.stderr)
+    elif not shutil.which("git-lfs"):
         remedy = "game setup" if tools.WINDOWS else "sudo apt install git-lfs && git lfs install"
         print("Attention : git-lfs est absent, les fichiers binaires iraient dans git tel quel. "
               f"Avant le premier commit : {remedy}", file=sys.stderr)

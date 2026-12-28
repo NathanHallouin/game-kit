@@ -10,6 +10,7 @@
     $file = 'game-windows-x64.exe'
     $url = if ($env:GAMEKIT_INSTALL_URL) { $env:GAMEKIT_INSTALL_URL } else { 'https://github.com/NathanHallouin/game-kit/releases/latest/download' }
     $dir = if ($env:GAMEKIT_INSTALL_DIR) { $env:GAMEKIT_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\game-kit' }
+    $dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($dir)  # accepte un chemin relatif
     $exe = Join-Path $dir 'game.exe'
     $tmp = Join-Path $dir ('.game-' + [guid]::NewGuid().ToString('N') + '.exe')
 
